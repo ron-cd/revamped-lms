@@ -223,7 +223,7 @@ public class StudentService {
 
     private static StudentView view(StudentRecord r, boolean showContact) {
         String middle = nullToEmpty(r.middleName());
-        String display = r.lastName() + ", " + r.firstName() + (middle.isEmpty() ? "" : " " + middle.charAt(0) + ".");
+        String display = StudentRules.displayName(r.lastName(), r.firstName(), middle);
         return new StudentView(r.id(), r.studentNo(), r.firstName(), middle, r.lastName(), display, r.program(),
                 r.grade(), r.section(), showContact ? nullToEmpty(r.contact()) : null, r.active(), r.registeredAt());
     }

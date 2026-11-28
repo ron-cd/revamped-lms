@@ -65,4 +65,10 @@ public final class StudentRules {
             problems.add(label + " contains invalid characters.");
         }
     }
+
+    /** "Last, First M." as shown in lists and receipts. */
+    public static String displayName(String last, String first, String middle) {
+        String m = middle == null ? "" : middle.trim();
+        return last + ", " + first + (m.isEmpty() ? "" : " " + m.charAt(0) + ".");
+    }
 }

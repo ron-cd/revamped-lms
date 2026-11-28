@@ -289,3 +289,13 @@
 .combo-box-base .text-field { -fx-background-color: transparent; -fx-border-color: transparent; -fx-padding: 8 10; }
 .info-label  { -fx-text-fill: -text-faint; -fx-font-size: 11px; -fx-font-weight: bold; }
 .info-value  { -fx-text-fill: -text; -fx-font-size: 13px; }
+
+/* ---------- Wizard step bar (Issue Book) ---------- */
+.step-bar  { -fx-padding: 0 0 4 0; }
+.step      { -fx-text-fill: -text-faint; -fx-font-size: 13px; -fx-font-weight: bold;
+             -fx-padding: 6 14; -fx-background-radius: 14; -fx-background-color: -bg-surface;
+             -fx-border-color: -border; -fx-border-radius: 14; }
+.step-active { -fx-text-fill: -text; -fx-background-color: -accent; -fx-border-color: -accent; }
+.step-done   { -fx-text-fill: -success; }
+.step-line   { -fx-background-color: -border; -fx-min-height: 1; -fx-pref-height: 1; -fx-max-height: 1; }
+.success-text { -fx-text-fill: -success; }
