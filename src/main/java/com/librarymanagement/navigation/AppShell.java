@@ -50,6 +50,7 @@ public class AppShell extends StackPane {
 
     private Set<Page> allowed = EnumSet.allOf(Page.class);
     private Page current;
+    private PageIntent pendingIntent;
 
     public AppShell() {
         BorderPane layout = new BorderPane();
@@ -109,6 +110,23 @@ public class AppShell extends StackPane {
         return current;
     }
 
+    /** Opens a page and tells it what to do on arrival. The page picks the intent up with {@link #takeIntent()}. */
+    public void navigate(Page page, PageIntent intent) {
+        pendingIntent = intent;
+        try {
+            navigate(page);
+        } finally {
+            pendingIntent = null;
+        }
+    }
+
+    /** Called by a page while it is being built: returns the intent it was opened with (once), or null. */
+    public PageIntent takeIntent() {
+        PageIntent intent = pendingIntent;
+        pendingIntent = null;
+        return intent;
+    }
+
     public void navigate(Page page) {
         if (!allowed.contains(page)) return;
         current = page;
@@ -150,7 +168,7 @@ public class AppShell extends StackPane {
         navScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         VBox.setVgrow(navScroll, Priority.ALWAYS);
 
-        Label footer = new Label("Version 0.4.7");
+        Label footer = new Label("Version 0.4.8");
         footer.getStyleClass().add("sidebar-footer");
 
         VBox sidebar = new VBox(brand, navScroll, footer);

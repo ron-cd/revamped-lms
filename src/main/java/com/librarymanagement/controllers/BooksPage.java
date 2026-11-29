@@ -1,6 +1,7 @@
 package com.librarymanagement.controllers;
 
 import com.librarymanagement.navigation.AppShell;
+import com.librarymanagement.navigation.PageIntent;
 import com.librarymanagement.security.Permission;
 import com.librarymanagement.security.Session;
 import com.librarymanagement.services.BookService;
@@ -21,6 +22,7 @@ import com.librarymanagement.ui.StatusBadge.Kind;
 import com.librarymanagement.ui.Toasts;
 import com.librarymanagement.utils.GlobalExceptionHandler;
 import javafx.animation.PauseTransition;
+import javafx.application.Platform;
 import javafx.concurrent.Task;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
@@ -148,6 +150,7 @@ public final class BooksPage {
         updateButtons();
         refreshCategoryFilter();
         load();
+        if (shell.takeIntent() == PageIntent.OPEN_ADD_DIALOG && canManage) Platform.runLater(this::showAddDialog);
         return root;
     }
 

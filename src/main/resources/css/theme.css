@@ -251,6 +251,9 @@
                   -fx-pref-width: 36; -fx-pref-height: 36; -fx-max-width: 36; -fx-max-height: 36; }
 .stat-icon-wrap .icon { -fx-fill: -accent-hover; }
 
+/* ---------- Dashboard lists ---------- */
+.dash-row { -fx-padding: 9 0; -fx-border-color: transparent transparent -border transparent; -fx-border-width: 0 0 1 0; }
+
 /* ---------- Empty / error states ---------- */
 .empty-state { -fx-alignment: CENTER; -fx-spacing: 10; -fx-padding: 40; }
 .empty-icon-wrap { -fx-background-color: -bg-elevated; -fx-background-radius: 32; -fx-min-width: 64; -fx-min-height: 64;

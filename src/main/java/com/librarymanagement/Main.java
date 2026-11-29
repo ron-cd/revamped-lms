@@ -3,6 +3,7 @@ package com.librarymanagement;
 import com.librarymanagement.config.AppPaths;
 import com.librarymanagement.controllers.BooksPage;
 import com.librarymanagement.controllers.IssuePage;
+import com.librarymanagement.controllers.DashboardPage;
 import com.librarymanagement.controllers.HistoryPage;
 import com.librarymanagement.controllers.ReturnPage;
 import com.librarymanagement.controllers.LoginController;
@@ -14,6 +15,7 @@ import com.librarymanagement.database.DatabaseManager;
 import com.librarymanagement.database.MigrationRunner;
 import com.librarymanagement.database.repositories.AuditRepository;
 import com.librarymanagement.database.repositories.BookRepository;
+import com.librarymanagement.database.repositories.DashboardRepository;
 import com.librarymanagement.database.repositories.CirculationRepository;
 import com.librarymanagement.database.repositories.SettingsRepository;
 import com.librarymanagement.database.repositories.StudentRepository;
@@ -28,6 +30,7 @@ import com.librarymanagement.security.Session;
 import com.librarymanagement.services.AuthService;
 import com.librarymanagement.services.BookService;
 import com.librarymanagement.services.CirculationService;
+import com.librarymanagement.services.DashboardService;
 import com.librarymanagement.services.SetupService;
 import com.librarymanagement.services.StudentService;
 import com.librarymanagement.services.TransactionService;
@@ -58,6 +61,7 @@ public class Main extends Application {
     private BookService bookService;
     private CirculationService circulationService;
     private TransactionService transactionService;
+    private DashboardService dashboardService;
     private SessionWatcher watcher;
 
     @Override
@@ -85,6 +89,7 @@ public class Main extends Application {
                 new SettingsRepository(), audit, clock);
         this.transactionService = new TransactionService(db, new TransactionRepository(), new CirculationRepository(),
                 audit, clock);
+        this.dashboardService = new DashboardService(db, new DashboardRepository(), clock);
 
         this.stage = stage;
         stage.setTitle("Library Management System");
@@ -120,6 +125,7 @@ public class Main extends Application {
 
     private void showShell(Session session) {
         AppShell shell = new AppShell();
+        shell.register(Page.DASHBOARD, () -> DashboardPage.build(shell, session, dashboardService));
         shell.register(Page.ISSUE, () -> IssuePage.build(session, circulationService, studentService, bookService));
         shell.register(Page.RETURN, () -> ReturnPage.build(session, circulationService));
         shell.register(Page.HISTORY, () -> HistoryPage.build(session, transactionService));
