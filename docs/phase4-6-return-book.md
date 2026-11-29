@@ -35,7 +35,7 @@ Administrator, Librarian and Assistant can return books (`CIRCULATION_RETURN`); 
 
 ## Not in this step
 - Returning from the student's profile or a "return all of this student's books" shortcut.
-- Reversing a mistaken return: that is the admin-only transaction correction in **Transaction History** (next step).
+- Reversing a mistaken return: that is the admin-only reversal in **Transaction History** (step 4.7).
 - A "book returned" notification (Phase 5).
 - Minor damage is recorded on the return record only; the copy's own notes are not changed. Staff can edit them in the book's copy list.
 

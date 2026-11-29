@@ -3,6 +3,7 @@ package com.librarymanagement;
 import com.librarymanagement.config.AppPaths;
 import com.librarymanagement.controllers.BooksPage;
 import com.librarymanagement.controllers.IssuePage;
+import com.librarymanagement.controllers.HistoryPage;
 import com.librarymanagement.controllers.ReturnPage;
 import com.librarymanagement.controllers.LoginController;
 import com.librarymanagement.controllers.PasswordChangeScreen;
@@ -16,6 +17,7 @@ import com.librarymanagement.database.repositories.BookRepository;
 import com.librarymanagement.database.repositories.CirculationRepository;
 import com.librarymanagement.database.repositories.SettingsRepository;
 import com.librarymanagement.database.repositories.StudentRepository;
+import com.librarymanagement.database.repositories.TransactionRepository;
 import com.librarymanagement.database.repositories.UserRepository;
 import com.librarymanagement.navigation.AppShell;
 import com.librarymanagement.navigation.Navigator;
@@ -28,6 +30,7 @@ import com.librarymanagement.services.BookService;
 import com.librarymanagement.services.CirculationService;
 import com.librarymanagement.services.SetupService;
 import com.librarymanagement.services.StudentService;
+import com.librarymanagement.services.TransactionService;
 import com.librarymanagement.services.UserService;
 import com.librarymanagement.ui.AppDialog;
 import com.librarymanagement.ui.GalleryPage;
@@ -54,6 +57,7 @@ public class Main extends Application {
     private StudentService studentService;
     private BookService bookService;
     private CirculationService circulationService;
+    private TransactionService transactionService;
     private SessionWatcher watcher;
 
     @Override
@@ -79,6 +83,8 @@ public class Main extends Application {
         this.bookService = new BookService(db, new BookRepository(), audit, clock);
         this.circulationService = new CirculationService(db, new CirculationRepository(), new StudentRepository(),
                 new SettingsRepository(), audit, clock);
+        this.transactionService = new TransactionService(db, new TransactionRepository(), new CirculationRepository(),
+                audit, clock);
 
         this.stage = stage;
         stage.setTitle("Library Management System");
@@ -116,6 +122,7 @@ public class Main extends Application {
         AppShell shell = new AppShell();
         shell.register(Page.ISSUE, () -> IssuePage.build(session, circulationService, studentService, bookService));
         shell.register(Page.RETURN, () -> ReturnPage.build(session, circulationService));
+        shell.register(Page.HISTORY, () -> HistoryPage.build(session, transactionService));
         shell.register(Page.BOOKS, () -> BooksPage.build(shell, session, bookService));
         shell.register(Page.STUDENTS, () -> StudentsPage.build(shell, session, studentService));
         shell.register(Page.USERS, () -> UsersPage.build(shell, session, userService));
