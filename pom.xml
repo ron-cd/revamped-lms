@@ -6,7 +6,7 @@
 
     <groupId>com.librarymanagement</groupId>
     <artifactId>library-management-system</artifactId>
-    <version>0.4.6</version>
+    <version>0.4.8</version>
     <packaging>jar</packaging>
     <name>Library Management System</name>
 

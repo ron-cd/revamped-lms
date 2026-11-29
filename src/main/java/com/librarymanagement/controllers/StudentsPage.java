@@ -1,6 +1,7 @@
 package com.librarymanagement.controllers;
 
 import com.librarymanagement.navigation.AppShell;
+import com.librarymanagement.navigation.PageIntent;
 import com.librarymanagement.security.Permission;
 import com.librarymanagement.security.Session;
 import com.librarymanagement.services.PageResult;
@@ -23,6 +24,7 @@ import com.librarymanagement.ui.StatusBadge.Kind;
 import com.librarymanagement.ui.Toasts;
 import com.librarymanagement.utils.GlobalExceptionHandler;
 import javafx.animation.PauseTransition;
+import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.concurrent.Task;
 import javafx.geometry.Insets;
@@ -139,6 +141,7 @@ public final class StudentsPage {
         updateButtons();
         refreshGradeOptions();
         load();
+        if (shell.takeIntent() == PageIntent.OPEN_ADD_DIALOG && canManage) Platform.runLater(this::showAddDialog);
         return root;
     }
 

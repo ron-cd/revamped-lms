@@ -207,6 +207,9 @@ public class CirculationService {
             LocalDate today = today();
             LoanItemRecord item = circulation.findLoanItem(c, request.itemId())
                     .orElseThrow(() -> new ValidationException("That loan no longer exists."));
+            if ("REVERSED".equals(item.itemStatus())) {
+                throw new BusinessRuleException("This loan was reversed and cannot be returned.");
+            }
             if (!"ACTIVE".equals(item.itemStatus())) {
                 throw new BusinessRuleException("This book has already been returned.");
             }
