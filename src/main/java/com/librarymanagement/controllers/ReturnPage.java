@@ -3,6 +3,7 @@ package com.librarymanagement.controllers;
 import com.librarymanagement.security.Session;
 import com.librarymanagement.services.CirculationService;
 import com.librarymanagement.services.CirculationService.ActiveLoan;
+import com.librarymanagement.services.CirculationService.RenewalReceipt;
 import com.librarymanagement.services.CirculationService.ReturnCondition;
 import com.librarymanagement.services.CirculationService.ReturnReceipt;
 import com.librarymanagement.services.CirculationService.ReturnRequest;
@@ -17,6 +18,7 @@ import com.librarymanagement.ui.SearchField;
 import com.librarymanagement.ui.StatusBadge.Kind;
 import com.librarymanagement.ui.Toasts;
 import com.librarymanagement.utils.GlobalExceptionHandler;
+import com.librarymanagement.utils.DisplayFormats;
 import javafx.animation.PauseTransition;
 import javafx.concurrent.Task;
 import javafx.scene.Node;
@@ -27,6 +29,7 @@ import javafx.scene.control.DateCell;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -53,6 +56,7 @@ public final class ReturnPage {
     private final CheckBox overdueOnly = new CheckBox("Overdue only");
     private final Pager pager = new Pager(PAGE_SIZE, page -> load());
     private final Button returnButton = new Button("Return selected book", Icon.RETURN.view(16));
+    private final Button renewButton = new Button("Renew loan", Icon.HISTORY.view(16));
     private final PauseTransition debounce = new PauseTransition(Duration.millis(300));
     private int loadToken;
 
@@ -70,8 +74,8 @@ public final class ReturnPage {
         table.addTextColumn("Student", ActiveLoan::studentName);
         table.addTextColumn("Book", ActiveLoan::bookTitle);
         table.addTextColumn("Copy", ActiveLoan::copyCode);
-        table.addTextColumn("Issued", ActiveLoan::issueDate);
-        table.addTextColumn("Due", ActiveLoan::dueDate);
+        table.addTextColumn("Issued", l -> DisplayFormats.date(l.issueDate()));
+        table.addTextColumn("Due", l -> DisplayFormats.date(l.dueDate()));
         table.addColumn(BadgeColumn.of("Status", ReturnPage::statusText, l -> l.overdue() ? Kind.DANGER : Kind.INFO));
         table.setEmptyState(Icon.RETURN, "No loans to return", "Books that are on loan appear here.");
         table.getTable().getSelectionModel().selectedItemProperty().addListener((obs, was, now) -> updateButtons());
@@ -87,7 +91,8 @@ public final class ReturnPage {
 
         HBox.setHgrow(search, Priority.ALWAYS);
         HBox toolbar = new HBox(12, search, overdueOnly);
-        HBox actions = new HBox(10, returnButton);
+        renewButton.setOnAction(e -> renew(selected()));
+        HBox actions = new HBox(10, returnButton, renewButton);
 
         VBox.setVgrow(table, Priority.ALWAYS);
         VBox root = new VBox(14, toolbar, actions, table, pager);
@@ -134,7 +139,11 @@ public final class ReturnPage {
     }
 
     private void updateButtons() {
-        returnButton.setDisable(selected() == null);
+        ActiveLoan loan = selected();
+        returnButton.setDisable(loan == null);
+        // Disabled with the reason as a tooltip: renewals off, overdue, limit reached, inactive student.
+        renewButton.setDisable(loan == null || !loan.canRenew());
+        renewButton.setTooltip(loan == null || loan.canRenew() ? null : new Tooltip(loan.renewalBlocker()));
     }
 
     private ActiveLoan selected() {
@@ -152,7 +161,7 @@ public final class ReturnPage {
         addInfo(info, 0, "STUDENT", loan.studentName() + " (" + loan.studentNo() + ")");
         addInfo(info, 1, "BOOK", loan.bookTitle());
         addInfo(info, 2, "COPY", loan.copyCode());
-        addInfo(info, 3, "DUE", loan.dueDate());
+        addInfo(info, 3, "DUE", DisplayFormats.date(loan.dueDate()));
 
         ComboBox<ReturnCondition> condition = new ComboBox<>();
         condition.getItems().addAll(ReturnCondition.values());
@@ -237,6 +246,35 @@ public final class ReturnPage {
             Toasts.success(successMessage(receipt[0]));
             load();
         }
+    }
+
+    // ------------------------------------------------------------------ renewal
+
+    private void renew(ActiveLoan loan) {
+        if (loan == null || !loan.canRenew()) return;
+        boolean confirmed = AppDialog.confirm(window(), "Renew this loan?",
+                loan.bookTitle() + " (" + loan.studentName() + ") will get a later due date. Current due date: "
+                        + DisplayFormats.date(loan.dueDate()) + ". Renewals used so far: " + loan.renewals() + ".",
+                "Renew", false);
+        if (!confirmed) return;
+
+        Task<RenewalReceipt> task = new Task<>() {
+            @Override protected RenewalReceipt call() {
+                return service.renew(session, loan.itemId());
+            }
+        };
+        task.setOnSucceeded(e -> {
+            RenewalReceipt r = task.getValue();
+            Toasts.success("Renewed. New due date: " + DisplayFormats.date(r.newDueDate()) + " (renewal "
+                    + r.renewalsUsed() + " of " + r.renewalsAllowed() + ").");
+            load();
+        });
+        task.setOnFailed(e -> {
+            log.warn("Renewal failed: {}", task.getException().toString());
+            Toasts.error(GlobalExceptionHandler.userMessage(task.getException()));
+            load();
+        });
+        start(task, "renew-loan");
     }
 
     // ------------------------------------------------------------------ helpers

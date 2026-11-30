@@ -9,14 +9,12 @@ import com.librarymanagement.database.repositories.DashboardRepository.OverdueTo
 import com.librarymanagement.security.Permission;
 import com.librarymanagement.security.Session;
 import com.librarymanagement.services.CirculationService.ReturnCondition;
+import com.librarymanagement.utils.DisplayFormats;
 import com.librarymanagement.validation.StudentRules;
 
 import java.time.Clock;
-import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
@@ -34,7 +32,6 @@ public class DashboardService {
     public static final int ACTIVITY_SIZE = 8;
     public static final int DUE_SOON_DAYS = 7;
     private static final int DETAILS_MAX = 90;
-    private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("MMM d, HH:mm");
 
     public record Stats(int totalBooks, int availableCopies, int students, int currentlyIssued, int overdue, int damaged) {}
 
@@ -146,13 +143,9 @@ public class DashboardService {
         return (int) Math.max(0, ChronoUnit.DAYS.between(from, to));
     }
 
-    /** Stored times are UTC; people see local time. */
+    /** Stored times are UTC; people see local time in the chosen date and time formats. */
     private static String stamp(String utcIso) {
-        try {
-            return LocalDateTime.ofInstant(Instant.parse(utcIso), ZoneId.systemDefault()).format(STAMP);
-        } catch (RuntimeException e) {
-            return utcIso == null ? "" : utcIso;
-        }
+        return DisplayFormats.dateTime(utcIso);
     }
 
     private static String shorten(String details) {

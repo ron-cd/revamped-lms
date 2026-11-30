@@ -14,6 +14,7 @@ import com.librarymanagement.ui.StatusBadge;
 import com.librarymanagement.ui.StatusBadge.Kind;
 import com.librarymanagement.ui.Toasts;
 import com.librarymanagement.utils.GlobalExceptionHandler;
+import com.librarymanagement.utils.DisplayFormats;
 import javafx.concurrent.Task;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -101,7 +102,7 @@ final class BookDetailsDialog {
         copies.addTextColumn("Copy code", CopyView::code);
         copies.addColumn(BadgeColumn.of("Status", c -> statusText(c.status()), c -> statusKind(c.status())));
         copies.addTextColumn("Borrowed by", c -> c.borrower() == null ? "" : c.borrower());
-        copies.addTextColumn("Due", c -> c.dueDate() == null ? "" : c.dueDate());
+        copies.addTextColumn("Due", c -> DisplayFormats.date(c.dueDate()));
         copies.addTextColumn("Notes", CopyView::notes);
         copies.setEmptyState(Icon.BOOK, "No copies yet", canManage
                 ? "Add copies so this book can be borrowed."

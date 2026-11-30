@@ -23,6 +23,7 @@ import com.librarymanagement.ui.StatusBadge;
 import com.librarymanagement.ui.StatusBadge.Kind;
 import com.librarymanagement.ui.Toasts;
 import com.librarymanagement.utils.GlobalExceptionHandler;
+import com.librarymanagement.utils.DisplayFormats;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -46,7 +47,6 @@ import javafx.util.StringConverter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.List;
 import java.util.function.Function;
 
 /** Student Management screen: search, filters, add, edit, activate/deactivate and profile with loan history. */
@@ -398,8 +398,8 @@ public final class StudentsPage {
         DataTable<LoanRow> loans = new DataTable<>();
         loans.addTextColumn("Book", LoanRow::bookTitle);
         loans.addTextColumn("Copy", LoanRow::copyCode);
-        loans.addTextColumn("Issued", LoanRow::issueDate);
-        loans.addTextColumn("Due", LoanRow::dueDate);
+        loans.addTextColumn("Issued", l -> DisplayFormats.date(l.issueDate()));
+        loans.addTextColumn("Due", l -> DisplayFormats.date(l.dueDate()));
         loans.addTextColumn("Returned", r -> r.returnedOn() == null ? "" : r.returnedOn());
         loans.addColumn(badgeColumn("Status", LoanRow::state, StudentsPage::loanKind, StudentsPage::loanText));
         loans.setEmptyState(Icon.BOOK, "No borrowing history", "This student has not borrowed any books yet.");

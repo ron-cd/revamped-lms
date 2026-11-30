@@ -1,11 +1,13 @@
 package com.librarymanagement;
 
 import com.librarymanagement.config.AppPaths;
+import com.librarymanagement.controllers.AuditLogPage;
 import com.librarymanagement.controllers.BooksPage;
 import com.librarymanagement.controllers.IssuePage;
 import com.librarymanagement.controllers.DashboardPage;
 import com.librarymanagement.controllers.HistoryPage;
 import com.librarymanagement.controllers.ReturnPage;
+import com.librarymanagement.controllers.SettingsPage;
 import com.librarymanagement.controllers.LoginController;
 import com.librarymanagement.controllers.PasswordChangeScreen;
 import com.librarymanagement.controllers.SetupController;
@@ -27,11 +29,13 @@ import com.librarymanagement.navigation.Page;
 import com.librarymanagement.navigation.SessionWatcher;
 import com.librarymanagement.security.PasswordHasher;
 import com.librarymanagement.security.Session;
+import com.librarymanagement.services.AuditService;
 import com.librarymanagement.services.AuthService;
 import com.librarymanagement.services.BookService;
 import com.librarymanagement.services.CirculationService;
 import com.librarymanagement.services.DashboardService;
 import com.librarymanagement.services.SetupService;
+import com.librarymanagement.services.SettingsService;
 import com.librarymanagement.services.StudentService;
 import com.librarymanagement.services.TransactionService;
 import com.librarymanagement.services.UserService;
@@ -47,6 +51,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.time.Clock;
+import java.time.ZoneId;
 import java.util.EnumSet;
 import java.util.Set;
 
@@ -62,6 +67,8 @@ public class Main extends Application {
     private CirculationService circulationService;
     private TransactionService transactionService;
     private DashboardService dashboardService;
+    private SettingsService settingsService;
+    private AuditService auditService;
     private SessionWatcher watcher;
 
     @Override
@@ -90,6 +97,9 @@ public class Main extends Application {
         this.transactionService = new TransactionService(db, new TransactionRepository(), new CirculationRepository(),
                 audit, clock);
         this.dashboardService = new DashboardService(db, new DashboardRepository(), clock);
+        this.settingsService = new SettingsService(db, new SettingsRepository(), audit);
+        settingsService.applyDisplayFormats();
+        this.auditService = new AuditService(db, audit, ZoneId.systemDefault());
 
         this.stage = stage;
         stage.setTitle("Library Management System");
@@ -132,7 +142,10 @@ public class Main extends Application {
         shell.register(Page.BOOKS, () -> BooksPage.build(shell, session, bookService));
         shell.register(Page.STUDENTS, () -> StudentsPage.build(shell, session, studentService));
         shell.register(Page.USERS, () -> UsersPage.build(shell, session, userService));
+        shell.register(Page.SETTINGS, () -> SettingsPage.build(shell, session, settingsService, shell::setLibraryName));
+        shell.register(Page.AUDIT, () -> AuditLogPage.build(session, auditService));
         shell.register(Page.GALLERY, () -> GalleryPage.build(shell));
+        shell.setLibraryName(settingsService.libraryName());
 
         Set<Page> allowed = EnumSet.noneOf(Page.class);
         for (Page p : Page.values()) if (p.isAllowedFor(session)) allowed.add(p);

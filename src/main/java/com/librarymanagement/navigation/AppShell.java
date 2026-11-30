@@ -47,6 +47,7 @@ public class AppShell extends StackPane {
     private final HBox accountBox = new HBox();
     private final StackPane pageHost = new StackPane();
     private final Label badge = new Label();
+    private final Label brandName = new Label("Library");
 
     private Set<Page> allowed = EnumSet.allOf(Page.class);
     private Page current;
@@ -81,6 +82,11 @@ public class AppShell extends StackPane {
         this.allowed = pages.isEmpty() ? EnumSet.noneOf(Page.class) : EnumSet.copyOf(pages);
         rebuildNav();
         if (current != null) markActive(current);
+    }
+
+    /** Shows the library's name at the top of the sidebar. */
+    public void setLibraryName(String name) {
+        brandName.setText(name == null || name.isBlank() ? "Library" : name);
     }
 
     public void setUnreadCount(int count) {
@@ -155,11 +161,12 @@ public class AppShell extends StackPane {
     private Node buildSidebar() {
         StackPane logo = new StackPane(Icon.BOOK.view(22));
         logo.getStyleClass().add("brand-logo");
-        Label name = new Label("Library");
-        name.getStyleClass().add("brand-name");
+        brandName.getStyleClass().add("brand-name");
+        brandName.setMaxWidth(170);
+        brandName.setTextOverrun(javafx.scene.control.OverrunStyle.ELLIPSIS);
         Label sub = new Label("Management System");
         sub.getStyleClass().add("brand-sub");
-        HBox brand = new HBox(logo, new VBox(1, name, sub));
+        HBox brand = new HBox(logo, new VBox(1, brandName, sub));
         brand.getStyleClass().add("brand-box");
 
         navBox.getStyleClass().add("nav-box");
@@ -168,7 +175,7 @@ public class AppShell extends StackPane {
         navScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         VBox.setVgrow(navScroll, Priority.ALWAYS);
 
-        Label footer = new Label("Version 0.4.8");
+        Label footer = new Label("Version 0.5.2");
         footer.getStyleClass().add("sidebar-footer");
 
         VBox sidebar = new VBox(brand, navScroll, footer);

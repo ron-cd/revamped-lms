@@ -3,7 +3,7 @@ package com.librarymanagement.services;
 import java.util.Locale;
 import java.util.Map;
 
-/** Plain-language names for audit log action codes (shared by the dashboard and, later, the audit log screen). */
+/** Plain-language names for audit log action codes (shared by the dashboard and the audit log screen). */
 public final class AuditActionLabels {
 
     private static final Map<String, String> LABELS = Map.ofEntries(
@@ -37,10 +37,22 @@ public final class AuditActionLabels {
             Map.entry("LOAN_ISSUED", "Issued books"),
             Map.entry("LOAN_RETURNED", "Returned a book"),
             Map.entry("LOAN_MARKED_LOST", "Marked a book lost"),
+            Map.entry("LOAN_RENEWED", "Renewed a loan"),
+            Map.entry("SETTING_CHANGED", "Changed a setting"),
             Map.entry("TRANSACTION_REVERSED", "Reversed a loan"),
-            Map.entry("TRANSACTIONS_EXPORTED", "Exported transaction history"));
+            Map.entry("TRANSACTIONS_EXPORTED", "Exported transaction history"),
+            Map.entry("AUDIT_EXPORTED", "Exported the audit log"));
 
     private AuditActionLabels() {}
+
+    /** Action codes whose readable name contains the text (so a search for "renewed" finds LOAN_RENEWED). */
+    public static java.util.List<String> codesMatching(String text) {
+        if (text == null || text.isBlank()) return java.util.List.of();
+        String needle = text.trim().toLowerCase(Locale.ROOT);
+        return LABELS.entrySet().stream()
+                .filter(e -> e.getValue().toLowerCase(Locale.ROOT).contains(needle))
+                .map(Map.Entry::getKey).sorted().toList();
+    }
 
     /** Known codes get a readable sentence; unknown ones are made readable ("SOME_ACTION" becomes "Some action"). */
     public static String label(String action) {

@@ -22,6 +22,7 @@ import com.librarymanagement.ui.StatusBadge;
 import com.librarymanagement.ui.StatusBadge.Kind;
 import com.librarymanagement.ui.Toasts;
 import com.librarymanagement.utils.GlobalExceptionHandler;
+import com.librarymanagement.utils.DisplayFormats;
 import javafx.animation.PauseTransition;
 import javafx.concurrent.Task;
 import javafx.scene.Node;
@@ -98,9 +99,9 @@ public final class HistoryPage {
         table.addTextColumn("Student", HistoryEntry::studentName);
         table.addTextColumn("Book", HistoryEntry::bookTitle);
         table.addTextColumn("Copy", HistoryEntry::copyCode);
-        table.addTextColumn("Issued", HistoryEntry::issueDate);
-        table.addTextColumn("Due", HistoryEntry::dueDate);
-        table.addTextColumn("Returned", e -> e.returnDate() == null ? "" : e.returnDate());
+        table.addTextColumn("Issued", e -> DisplayFormats.date(e.issueDate()));
+        table.addTextColumn("Due", e -> DisplayFormats.date(e.dueDate()));
+        table.addTextColumn("Returned", e -> DisplayFormats.date(e.returnDate()));
         table.addColumn(BadgeColumn.of("Status", HistoryPage::statusText, e -> statusKind(e.status())));
         table.addTextColumn("Condition", e -> e.condition() == null ? "" : TransactionService.conditionLabel(e.condition()));
         table.addTextColumn("Processed by", HistoryEntry::processedBy);
@@ -286,9 +287,9 @@ public final class HistoryPage {
         addInfo(grid, i++, "STUDENT", e.studentName() + " (" + e.studentNo() + ")");
         addInfo(grid, i++, "BOOK ID", e.bookCode());
         addInfo(grid, i++, "COPY", e.copyCode() + " (now " + copyStatusText(d.copyStatus()) + ")");
-        addInfo(grid, i++, "ISSUE DATE", e.issueDate());
-        addInfo(grid, i++, "DUE DATE", e.dueDate());
-        addInfo(grid, i++, "RETURN DATE", e.returnDate() == null ? "Not returned" : e.returnDate());
+        addInfo(grid, i++, "ISSUE DATE", DisplayFormats.date(e.issueDate()));
+        addInfo(grid, i++, "DUE DATE", DisplayFormats.date(e.dueDate()));
+        addInfo(grid, i++, "RETURN DATE", e.returnDate() == null ? "Not returned" : DisplayFormats.date(e.returnDate()));
         addInfo(grid, i++, "CONDITION", e.condition() == null ? "Not returned"
                 : TransactionService.conditionLabel(e.condition()));
         addInfo(grid, i++, e.status() == LoanStatus.OVERDUE ? "DAYS OVERDUE" : "DAYS LATE", String.valueOf(e.daysLate()));
