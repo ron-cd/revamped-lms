@@ -25,6 +25,7 @@ import com.librarymanagement.ui.StatusBadge;
 import com.librarymanagement.ui.StatusBadge.Kind;
 import com.librarymanagement.ui.Toasts;
 import com.librarymanagement.utils.GlobalExceptionHandler;
+import com.librarymanagement.utils.DisplayFormats;
 import javafx.animation.PauseTransition;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -46,9 +47,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Issue Book: a four-step wizard (student, book copies, details, confirm). The screen only collects choices;
@@ -58,7 +57,6 @@ public final class IssuePage {
 
     private static final Logger log = LoggerFactory.getLogger(IssuePage.class);
     private static final String[] STEP_NAMES = {"1  Student", "2  Books", "3  Details", "4  Confirm"};
-    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.ENGLISH);
 
     /** A copy chosen for this loan. */
     private record Pick(long copyId, String code, String title, String author) {}
@@ -704,7 +702,7 @@ public final class IssuePage {
     }
 
     private static String fmt(LocalDate date) {
-        return date == null ? "" : date.format(DATE_FORMAT);
+        return DisplayFormats.date(date);
     }
 
     private static void start(Task<?> task, String name) {

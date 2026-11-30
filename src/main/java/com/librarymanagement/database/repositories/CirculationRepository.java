@@ -19,11 +19,11 @@ public class CirculationRepository {
     /** A loan item with everything needed to show or process a return. */
     public record LoanItemRecord(long itemId, String itemStatus, long copyId, String copyCode, String bookTitle,
                                  String studentNo, String firstName, String middleName, String lastName,
-                                 String issueDate, String dueDate) {}
+                                 String issueDate, String dueDate, int renewalCount, boolean studentActive) {}
 
     private static final String LOAN_SELECT = """
             SELECT ti.id, ti.status, bc.id, bc.copy_code, b.title, s.student_no, s.first_name, s.middle_name,
-                   s.last_name, t.issue_date, ti.due_date
+                   s.last_name, t.issue_date, ti.due_date, ti.renewal_count, s.status
             FROM transaction_items ti
             JOIN transactions t ON t.id = ti.transaction_id
             JOIN students s ON s.id = t.student_id
@@ -100,7 +100,8 @@ public class CirculationRepository {
 
     private static LoanItemRecord mapLoan(ResultSet rs) throws SQLException {
         return new LoanItemRecord(rs.getLong(1), rs.getString(2), rs.getLong(3), rs.getString(4), rs.getString(5),
-                rs.getString(6), rs.getString(7), rs.getString(8), rs.getString(9), rs.getString(10), rs.getString(11));
+                rs.getString(6), rs.getString(7), rs.getString(8), rs.getString(9), rs.getString(10), rs.getString(11),
+                rs.getInt(12), "ACTIVE".equals(rs.getString(13)));
     }
 
     public long insertReturn(Connection c, long itemId, String returnDate, String condition, long processedBy,
@@ -118,6 +119,17 @@ public class CirculationRepository {
                 keys.next();
                 return keys.getLong(1);
             }
+        }
+    }
+
+    /** Moves the due date of an open loan and counts the renewal. Returns false if the loan is not open. */
+    public boolean renewLoan(Connection c, long itemId, String newDueDate) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                UPDATE transaction_items SET due_date = ?, renewal_count = renewal_count + 1
+                WHERE id = ? AND status = 'ACTIVE'""")) {
+            ps.setString(1, newDueDate);
+            ps.setLong(2, itemId);
+            return ps.executeUpdate() == 1;
         }
     }
 

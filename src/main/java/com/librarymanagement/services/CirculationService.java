@@ -38,7 +38,8 @@ public class CirculationService {
     public static final int MAX_COPIES_PER_ISSUE = 20;
 
     /** The current borrowing rules, with today's date so the screen can offer a default due date. */
-    public record LoanPolicy(int maxActive, int defaultDays, int maxDays, boolean blockWhenOverdue, LocalDate today) {
+    public record LoanPolicy(int maxActive, int defaultDays, int maxDays, boolean blockWhenOverdue,
+                             boolean renewalsEnabled, int maxRenewals, LocalDate today) {
         public LocalDate defaultDueDate() { return today.plusDays(defaultDays); }
         public LocalDate latestDueDate() { return today.plusDays(maxDays); }
     }
@@ -61,7 +62,15 @@ public class CirculationService {
 
     /** A loan that has not been returned yet. daysOverdue is 0 unless the due date has passed. There are no fines. */
     public record ActiveLoan(long itemId, String copyCode, String bookTitle, String studentNo, String studentName,
-                             String issueDate, String dueDate, boolean overdue, int daysOverdue) {}
+                             String issueDate, String dueDate, boolean overdue, int daysOverdue,
+                             int renewals, String renewalBlocker) {
+        /** True when the loan can be renewed right now; otherwise {@code renewalBlocker} says why not. */
+        public boolean canRenew() { return renewalBlocker == null; }
+    }
+
+    /** The result of extending a loan's due date. */
+    public record RenewalReceipt(long itemId, String bookTitle, String copyCode, String studentNo, String studentName,
+                                 String oldDueDate, String newDueDate, int renewalsUsed, int renewalsAllowed) {}
 
     /** @param returnDate null means today; it can be earlier (back to the issue date) but never in the future */
     public record ReturnRequest(long itemId, ReturnCondition condition, LocalDate returnDate, String notes) {}
@@ -171,12 +180,13 @@ public class CirculationService {
     public PageResult<ActiveLoan> activeLoans(Session session, String search, boolean overdueOnly, int offset, int limit) {
         session.require(Permission.CIRCULATION_RETURN);
         return db.inTransactionless(c -> {
-            LocalDate today = today();
+            LoanPolicy policy = loadPolicy(c);
+            LocalDate today = policy.today();
             int safeOffset = Math.max(0, offset);
             int safeLimit = Math.max(1, limit);
             List<ActiveLoan> items = new ArrayList<>();
             for (LoanItemRecord r : circulation.activeLoans(c, search, overdueOnly, today.toString(), safeOffset, safeLimit)) {
-                items.add(activeLoan(r, today));
+                items.add(activeLoan(r, policy));
             }
             return new PageResult<>(items, circulation.countActiveLoans(c, search, overdueOnly, today.toString()));
         });
@@ -244,12 +254,65 @@ public class CirculationService {
         });
     }
 
-    private static ActiveLoan activeLoan(LoanItemRecord r, LocalDate today) {
+    private static ActiveLoan activeLoan(LoanItemRecord r, LoanPolicy policy) {
         LocalDate due = LocalDate.parse(r.dueDate());
-        int daysOverdue = (int) Math.max(0, ChronoUnit.DAYS.between(due, today));
+        int daysOverdue = (int) Math.max(0, ChronoUnit.DAYS.between(due, policy.today()));
         return new ActiveLoan(r.itemId(), r.copyCode(), r.bookTitle(), r.studentNo(),
                 StudentRules.displayName(r.lastName(), r.firstName(), r.middleName()), r.issueDate(), r.dueDate(),
-                daysOverdue > 0, daysOverdue);
+                daysOverdue > 0, daysOverdue, r.renewalCount(), renewalBlocker(r, policy));
+    }
+
+    // ------------------------------------------------------------------ renewing
+
+    /**
+     * Extends an open loan by the default borrowing period, counted from its current due date and never beyond the
+     * longest allowed loan (loan.max_days after the issue date). Only when renewals are switched on, the student is
+     * active, the loan is not overdue (return it first) and the renewal limit (loan.max_renewals) is not used up.
+     */
+    public RenewalReceipt renew(Session session, long itemId) {
+        session.require(Permission.CIRCULATION_RETURN);
+        return db.inTransaction(c -> {
+            LoanPolicy policy = loadPolicy(c);
+            LoanItemRecord item = circulation.findLoanItem(c, itemId)
+                    .orElseThrow(() -> new ValidationException("That loan no longer exists."));
+            String blocker = renewalBlocker(item, policy);
+            if (blocker != null) throw new BusinessRuleException(blocker);
+
+            LocalDate due = LocalDate.parse(item.dueDate());
+            LocalDate longest = LocalDate.parse(item.issueDate()).plusDays(policy.maxDays());
+            LocalDate newDue = due.plusDays(policy.defaultDays());
+            if (newDue.isAfter(longest)) newDue = longest;
+            if (!newDue.isAfter(due)) {
+                throw new BusinessRuleException("This loan is already at the longest allowed period ("
+                        + policy.maxDays() + " days from the issue date).");
+            }
+            if (!circulation.renewLoan(c, item.itemId(), newDue.toString())) {
+                throw new BusinessRuleException("This loan is no longer open.");
+            }
+            int used = item.renewalCount() + 1;
+            audit.append(c, session.userId(), "LOAN_RENEWED", "transaction_item", String.valueOf(item.itemId()),
+                    "student=" + item.studentNo() + "; copy=" + item.copyCode() + "; renewal=" + used + " of "
+                            + policy.maxRenewals(), item.dueDate(), newDue.toString());
+            return new RenewalReceipt(item.itemId(), item.bookTitle(), item.copyCode(), item.studentNo(),
+                    StudentRules.displayName(item.lastName(), item.firstName(), item.middleName()),
+                    item.dueDate(), newDue.toString(), used, policy.maxRenewals());
+        });
+    }
+
+    /** null when the loan may be renewed, otherwise the reason it may not. */
+    private static String renewalBlocker(LoanItemRecord item, LoanPolicy policy) {
+        if ("REVERSED".equals(item.itemStatus())) return "This loan was reversed and cannot be renewed.";
+        if (!"ACTIVE".equals(item.itemStatus())) return "This book has already been returned.";
+        if (!policy.renewalsEnabled()) return "Renewals are turned off in System Settings.";
+        if (!item.studentActive()) return "This student is inactive, so the loan cannot be renewed.";
+        if (LocalDate.parse(item.dueDate()).isBefore(policy.today())) {
+            return "This loan is overdue. Return the book instead of renewing it.";
+        }
+        if (item.renewalCount() >= policy.maxRenewals()) {
+            return "The renewal limit is reached (" + policy.maxRenewals()
+                    + (policy.maxRenewals() == 1 ? " renewal" : " renewals") + " allowed).";
+        }
+        return null;
     }
 
     // ------------------------------------------------------------------ internals
@@ -259,7 +322,9 @@ public class CirculationService {
         int defaultDays = Math.max(1, settings.getInt(c, "loan.default_days", DEFAULT_LOAN_DAYS));
         int maxDays = Math.max(defaultDays, settings.getInt(c, "loan.max_days", DEFAULT_MAX_LOAN_DAYS));
         boolean block = "true".equalsIgnoreCase(settings.get(c, "loan.block_when_overdue", "true").trim());
-        return new LoanPolicy(maxActive, defaultDays, maxDays, block, today());
+        boolean renewals = "true".equalsIgnoreCase(settings.get(c, "loan.renewals_enabled", "false").trim());
+        int maxRenewals = Math.max(1, settings.getInt(c, "loan.max_renewals", 1));
+        return new LoanPolicy(maxActive, defaultDays, maxDays, block, renewals, maxRenewals, today());
     }
 
     private Eligibility eligibility(Connection c, LoanPolicy policy, long studentId) throws SQLException {

@@ -26,4 +26,28 @@ public class SettingsRepository {
             return defaultValue;
         }
     }
+
+    /** Every stored setting. */
+    public java.util.Map<String, String> all(Connection c) throws SQLException {
+        java.util.Map<String, String> values = new java.util.HashMap<>();
+        try (PreparedStatement ps = c.prepareStatement("SELECT key, value FROM system_settings");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) values.put(rs.getString(1), rs.getString(2));
+        }
+        return values;
+    }
+
+    /** Creates or changes a setting and records who changed it. */
+    public void set(Connection c, String key, String value, long userId) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                INSERT INTO system_settings(key, value, updated_by, updated_at)
+                VALUES(?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_by = excluded.updated_by,
+                                               updated_at = excluded.updated_at""")) {
+            ps.setString(1, key);
+            ps.setString(2, value);
+            ps.setLong(3, userId);
+            ps.executeUpdate();
+        }
+    }
 }

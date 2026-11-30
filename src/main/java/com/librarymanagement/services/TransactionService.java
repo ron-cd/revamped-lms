@@ -11,6 +11,7 @@ import com.librarymanagement.security.Permission;
 import com.librarymanagement.security.Session;
 import com.librarymanagement.services.CirculationService.ReturnCondition;
 import com.librarymanagement.utils.Csv;
+import com.librarymanagement.utils.DisplayFormats;
 import com.librarymanagement.validation.BookRules;
 import com.librarymanagement.validation.BusinessRuleException;
 import com.librarymanagement.validation.StudentRules;
@@ -22,11 +23,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
-import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
@@ -42,7 +40,6 @@ public class TransactionService {
     public static final int MAX_EXPORT_ROWS = 50_000;
     public static final int MAX_REASON_LENGTH = 255;
     private static final int EXPORT_BATCH = 500;
-    private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     /** What the History screen can filter on. ACTIVE means on loan and not yet overdue. */
     public enum HistoryStatus { ACTIVE, OVERDUE, RETURNED, LOST, REVERSED }
@@ -321,13 +318,9 @@ public class TransactionService {
         return "REVERSE".equals(action) ? "Reversed" : action;
     }
 
-    /** Stored times are UTC; people see local time. */
+    /** Stored times are UTC; people see local time in the chosen date and time formats. */
     private static String stamp(String utcIso) {
-        try {
-            return LocalDateTime.ofInstant(Instant.parse(utcIso), ZoneId.systemDefault()).format(STAMP);
-        } catch (RuntimeException e) {
-            return utcIso;
-        }
+        return DisplayFormats.dateTime(utcIso);
     }
 
     private static String describe(HistoryFilter filter) {

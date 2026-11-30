@@ -17,6 +17,7 @@ import com.librarymanagement.ui.StatCard;
 import com.librarymanagement.ui.StatusBadge;
 import com.librarymanagement.ui.StatusBadge.Kind;
 import com.librarymanagement.utils.GlobalExceptionHandler;
+import com.librarymanagement.utils.DisplayFormats;
 import javafx.concurrent.Task;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -198,7 +199,7 @@ public final class DashboardPage {
                 : o.loans() + (o.loans() == 1 ? " book" : " books") + " overdue from " + o.students()
                 + (o.students() == 1 ? " student" : " students") + ". The longest is " + days(o.oldestDaysOverdue()) + " late.";
         return panel("Overdue books", summary, o.items(), l -> row(l.bookTitle(),
-                        l.studentName() + " (" + l.studentNo() + ")  |  " + l.copyCode() + "  |  due " + l.dueDate(),
+                        l.studentName() + " (" + l.studentNo() + ")  |  " + l.copyCode() + "  |  due " + DisplayFormats.date(l.dueDate()),
                         StatusBadge.of(days(l.daysOverdue()), Kind.WARNING)),
                 "No overdue books.", o.loans() > o.items().size() ? "Open Return Book to see all " + o.loans() : null,
                 Page.RETURN, session.has(Permission.CIRCULATION_RETURN));
@@ -209,7 +210,7 @@ public final class DashboardPage {
         String summary = due.loans() == 0 ? "Nothing falls due in the next " + due.windowDays() + " days."
                 : due.loans() + (due.loans() == 1 ? " book is" : " books are") + " due within " + due.windowDays() + " days.";
         return panel("Upcoming due dates", summary, due.items(), l -> row(l.bookTitle(),
-                        l.studentName() + " (" + l.studentNo() + ")  |  " + l.copyCode() + "  |  due " + l.dueDate(),
+                        l.studentName() + " (" + l.studentNo() + ")  |  " + l.copyCode() + "  |  due " + DisplayFormats.date(l.dueDate()),
                         StatusBadge.of(dueText(l), l.daysLeft() == 0 ? Kind.WARNING : Kind.INFO)),
                 "No upcoming due dates.", due.loans() > due.items().size() ? "Open Return Book to see all " + due.loans() : null,
                 Page.RETURN, session.has(Permission.CIRCULATION_RETURN));
@@ -219,14 +220,14 @@ public final class DashboardPage {
         String title = d.ownTransactionsOnly() ? "Your recent borrowing transactions" : "Recent borrowing transactions";
         return panel(title, null, d.recentIssues(), l -> row(l.bookTitle(),
                         l.studentName() + " (" + l.studentNo() + ")  |  " + l.copyCode(),
-                        quiet(l.date())),
+                        quiet(DisplayFormats.date(l.date()))),
                 "No books have been issued yet.", null, Page.HISTORY, true);
     }
 
     private Node returnsPanel(DashboardData d) {
         String title = d.ownTransactionsOnly() ? "Your recent return transactions" : "Recent return transactions";
         return panel(title, null, d.recentReturns(), l -> row(l.bookTitle(),
-                        l.studentName() + " (" + l.studentNo() + ")  |  " + l.copyCode() + "  |  " + l.date(),
+                        l.studentName() + " (" + l.studentNo() + ")  |  " + l.copyCode() + "  |  " + DisplayFormats.date(l.date()),
                         StatusBadge.of(TransactionService.conditionLabel(l.condition()), conditionKind(l.condition()))),
                 "No books have been returned yet.", null, Page.HISTORY, true);
     }
