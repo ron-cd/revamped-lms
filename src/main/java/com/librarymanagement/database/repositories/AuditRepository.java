@@ -91,6 +91,44 @@ public class AuditRepository {
         }
     }
 
+    /** The highest entry number so far (0 when the log is empty). */
+    public long maxId(Connection c) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("SELECT COALESCE(MAX(id), 0) FROM audit_logs");
+             ResultSet rs = ps.executeQuery()) {
+            rs.next();
+            return rs.getLong(1);
+        }
+    }
+
+    /**
+     * Entries with a number above {@code afterId} up to {@code upToId} for the given actions, recorded at or after
+     * {@code sinceUtc}. At most {@code limit} of the newest ones, returned oldest first.
+     */
+    public List<AuditRow> eventsBetween(Connection c, long afterId, long upToId, List<String> actions, String sinceUtc,
+                                        int limit) throws SQLException {
+        if (actions.isEmpty()) return List.of();
+        String in = String.join(",", java.util.Collections.nCopies(actions.size(), "?"));
+        List<AuditRow> rows = new ArrayList<>();
+        try (PreparedStatement ps = c.prepareStatement(SELECT + " WHERE a.id > ? AND a.id <= ? AND a.created_at >= ?"
+                + " AND a.action IN (" + in + ") ORDER BY a.id DESC LIMIT ?")) {
+            int i = 1;
+            ps.setLong(i++, afterId);
+            ps.setLong(i++, upToId);
+            ps.setString(i++, sinceUtc);
+            for (String a : actions) ps.setString(i++, a);
+            ps.setInt(i, limit);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    rows.add(new AuditRow(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4),
+                            rs.getString(5), rs.getString(6), rs.getString(7), rs.getString(8), rs.getString(9),
+                            rs.getString(10)));
+                }
+            }
+        }
+        java.util.Collections.reverse(rows);
+        return rows;
+    }
+
     private static String where(Query q, List<Object> params) {
         List<String> clauses = new ArrayList<>();
         if (q.search() != null && !q.search().isBlank()) {

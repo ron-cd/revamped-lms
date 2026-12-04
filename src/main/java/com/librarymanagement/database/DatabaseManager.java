@@ -5,6 +5,9 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.nio.file.Path;
+import java.util.concurrent.locks.ReadWriteLock;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
+import java.util.function.Supplier;
 
 /**
  * Opens SQLite connections with the pragmas this application depends on, and offers a
@@ -17,6 +20,11 @@ public class DatabaseManager {
 
     private final String url;
     private final boolean inMemoryShared;
+    /**
+     * Every normal database operation holds the shared side while it runs. A restore takes the exclusive side, so
+     * the database file can be replaced only when nothing else is reading or writing it.
+     */
+    private final ReadWriteLock gate = new ReentrantReadWriteLock();
 
     public DatabaseManager(Path dbFile) {
         this.url = "jdbc:sqlite:" + dbFile.toAbsolutePath();
@@ -54,17 +62,34 @@ public class DatabaseManager {
         T run(Connection connection) throws SQLException;
     }
 
+    /**
+     * Runs work while no other database operation is running or can start (used to replace the database file when
+     * restoring a backup). The work may itself call {@link #inTransaction} and {@link #inTransactionless}.
+     */
+    public <T> T exclusive(Supplier<T> work) {
+        gate.writeLock().lock();
+        try {
+            return work.get();
+        } finally {
+            gate.writeLock().unlock();
+        }
+    }
+
     /** Runs work on a plain auto-commit connection (the caller manages its own transactions, e.g. migrations). */
     public <T> T inTransactionless(TxWork<T> work) {
+        gate.readLock().lock();
         try (Connection c = getConnection()) {
             return work.run(c);
         } catch (SQLException e) {
             throw new DatabaseException("Database operation failed", e);
+        } finally {
+            gate.readLock().unlock();
         }
     }
 
     /** Runs the work in a single transaction. Any exception rolls everything back. */
     public <T> T inTransaction(TxWork<T> work) {
+        gate.readLock().lock();
         try (Connection c = getConnection()) {
             c.setAutoCommit(false);
             try {
@@ -77,6 +102,8 @@ public class DatabaseManager {
             }
         } catch (SQLException e) {
             throw new DatabaseException("Could not open the database", e);
+        } finally {
+            gate.readLock().unlock();
         }
     }
 }
