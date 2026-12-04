@@ -52,6 +52,7 @@ public class AppShell extends StackPane {
     private Set<Page> allowed = EnumSet.allOf(Page.class);
     private Page current;
     private PageIntent pendingIntent;
+    private Runnable onNavigated = () -> { };
 
     public AppShell() {
         BorderPane layout = new BorderPane();
@@ -87,6 +88,11 @@ public class AppShell extends StackPane {
     /** Shows the library's name at the top of the sidebar. */
     public void setLibraryName(String name) {
         brandName.setText(name == null || name.isBlank() ? "Library" : name);
+    }
+
+    /** Called after a page has been opened (for example to refresh the notification count). */
+    public void setOnNavigated(Runnable action) {
+        this.onNavigated = action == null ? () -> { } : action;
     }
 
     public void setUnreadCount(int count) {
@@ -154,6 +160,7 @@ public class AppShell extends StackPane {
             }
         }
         pageHost.getChildren().setAll(content);
+        onNavigated.run();
     }
 
     // ------------------------------------------------------------------ building blocks
@@ -175,7 +182,7 @@ public class AppShell extends StackPane {
         navScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         VBox.setVgrow(navScroll, Priority.ALWAYS);
 
-        Label footer = new Label("Version 0.5.2");
+        Label footer = new Label("Version 0.5.4");
         footer.getStyleClass().add("sidebar-footer");
 
         VBox sidebar = new VBox(brand, navScroll, footer);

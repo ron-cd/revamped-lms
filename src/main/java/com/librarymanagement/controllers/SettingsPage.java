@@ -22,17 +22,20 @@ import javafx.scene.control.TextField;
 import javafx.scene.control.TextFormatter;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import javafx.stage.DirectoryChooser;
 import javafx.util.StringConverter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.File;
 import java.util.function.Consumer;
 
 /**
- * System Settings (administrators): library details, borrowing rules, student ID format, sign-in and session rules and
- * the date and time format. Validation and saving happen in {@link SettingsService}; this screen only collects values.
+ * System Settings (administrators): library details, borrowing rules, student ID format, sign-in and session rules,
+ * the date and time format, notification preferences and automatic backups. Validation and saving happen in {@link SettingsService}; this screen only collects values.
  */
 public final class SettingsPage {
 
@@ -57,6 +60,18 @@ public final class SettingsPage {
     private final TextField lockoutMinutes = numberField();
     private final ComboBox<String> dateFormat = new ComboBox<>();
     private final ComboBox<String> timeFormat = new ComboBox<>();
+    private final CheckBox notifyDueSoon = new CheckBox("Books that are due soon");
+    private final TextField dueSoonDays = numberField();
+    private final CheckBox notifyOverdue = new CheckBox("Books that are overdue");
+    private final CheckBox notifyLoanEvents = new CheckBox("Each time books are issued or returned");
+    private final CheckBox notifyBackup = new CheckBox("Backup completed or failed");
+    private final CheckBox notifyAdminEvents = new CheckBox(
+            "Administrative events (locked accounts, role changes, reversed loans)");
+
+    private final CheckBox autoBackup = new CheckBox("Back up automatically while the application is open");
+    private final ComboBox<String> backupSchedule = new ComboBox<>();
+    private final TextField backupRetention = numberField();
+    private final TextField backupDirectory = new TextField();
 
     private final Label problems = new Label();
     private final Button save = new Button("Save settings", Icon.CHECK.view(16));
@@ -122,7 +137,37 @@ public final class SettingsPage {
         VBox display = section("Display", "How dates and times are shown. Stored data is not changed.",
                 grid(new FormField("Date format", dateFormat), new FormField("Time format", timeFormat)));
 
-        VBox body = new VBox(16, problems, library, borrowing, students, security, display);
+        VBox notifications = section("Notifications", "Which notifications are created. They appear under the bell.",
+                notifyDueSoon,
+                grid(new FormField("Look this many days ahead for \"due soon\"", dueSoonDays)),
+                notifyOverdue,
+                notifyLoanEvents,
+                notifyBackup,
+                notifyAdminEvents,
+                hint("Due soon and overdue are each one summary that is updated, not one message per book. "
+                        + "System warnings are always shown. Changes apply the next time notifications are checked."));
+
+        backupSchedule.getItems().addAll(SettingsService.BACKUP_SCHEDULES);
+        backupSchedule.setConverter(scheduleConverter());
+        backupDirectory.setPromptText("Default folder inside the application data");
+        Button browse = new Button("Browse...");
+        browse.setOnAction(e -> chooseBackupFolder(shell));
+        Button useDefault = new Button("Use default");
+        useDefault.setOnAction(e -> backupDirectory.clear());
+        HBox folderRow = new HBox(8, backupDirectory, browse, useDefault);
+        HBox.setHgrow(backupDirectory, Priority.ALWAYS);
+
+        VBox backups = section("Backups", "Where backups are saved and when they are made automatically.",
+                autoBackup,
+                grid(new FormField("How often", backupSchedule),
+                        new FormField("Automatic backups to keep", backupRetention)),
+                new VBox(6, labelled("Backup folder"), folderRow),
+                hint("Automatic backups are made when the application starts and while it is open, if one is due. "
+                        + "Only automatic backups are removed to keep the number above; manual backups are never "
+                        + "deleted by the application. A folder on another drive or a USB disk protects you if "
+                        + "this computer's disk fails. Back up now and Restore are on the Backup and Restore page."));
+
+        VBox body = new VBox(16, problems, library, borrowing, students, security, display, notifications, backups);
         body.setMaxWidth(860);
         ScrollPane scroll = new ScrollPane(body);
         scroll.setFitToWidth(true);
@@ -196,6 +241,26 @@ public final class SettingsPage {
         lockoutMinutes.setText(String.valueOf(s.lockoutMinutes()));
         dateFormat.setValue(s.dateFormat());
         timeFormat.setValue(s.timeFormat());
+        notifyDueSoon.setSelected(s.notifyDueSoon());
+        dueSoonDays.setText(String.valueOf(s.dueSoonDays()));
+        notifyOverdue.setSelected(s.notifyOverdue());
+        notifyLoanEvents.setSelected(s.notifyLoanEvents());
+        notifyBackup.setSelected(s.notifyBackup());
+        notifyAdminEvents.setSelected(s.notifyAdminEvents());
+        autoBackup.setSelected(s.autoBackup());
+        backupSchedule.setValue(s.backupSchedule());
+        backupRetention.setText(String.valueOf(s.backupRetention()));
+        backupDirectory.setText(s.backupDirectory());
+    }
+
+    private void chooseBackupFolder(AppShell shell) {
+        DirectoryChooser chooser = new DirectoryChooser();
+        chooser.setTitle("Choose the backup folder");
+        File current = backupDirectory.getText() == null || backupDirectory.getText().isBlank()
+                ? null : new File(backupDirectory.getText().trim());
+        if (current != null && current.isDirectory()) chooser.setInitialDirectory(current);
+        File chosen = chooser.showDialog(shell.getScene() == null ? null : shell.getScene().getWindow());
+        if (chosen != null) backupDirectory.setText(chosen.getAbsolutePath());
     }
 
     /** Reads the controls (UI thread). An empty or unreadable number becomes -1 so the service reports the range. */
@@ -205,7 +270,11 @@ public final class SettingsPage {
                 renewals.isSelected(), number(maxRenewals), blockOverdue.isSelected(), damagedToMaintenance.isSelected(),
                 studentIdFormat.getText(), number(sessionTimeout), number(maxAttempts), number(lockoutMinutes),
                 dateFormat.getValue() == null ? "" : dateFormat.getValue(),
-                timeFormat.getValue() == null ? "" : timeFormat.getValue());
+                timeFormat.getValue() == null ? "" : timeFormat.getValue(),
+                notifyDueSoon.isSelected(), number(dueSoonDays), notifyOverdue.isSelected(),
+                notifyLoanEvents.isSelected(), notifyBackup.isSelected(), notifyAdminEvents.isSelected(),
+                autoBackup.isSelected(), backupSchedule.getValue() == null ? "" : backupSchedule.getValue(),
+                number(backupRetention), backupDirectory.getText() == null ? "" : backupDirectory.getText());
     }
 
     private void setDisabled(boolean disabled) {
@@ -278,6 +347,21 @@ public final class SettingsPage {
         } catch (NumberFormatException e) {
             return -1;
         }
+    }
+
+    private static Label labelled(String text) {
+        Label l = new Label(text);
+        l.getStyleClass().add("field-label");
+        return l;
+    }
+
+    private static StringConverter<String> scheduleConverter() {
+        return new StringConverter<>() {
+            @Override public String toString(String code) {
+                return "WEEKLY".equals(code) ? "Once a week" : "DAILY".equals(code) ? "Once a day" : "";
+            }
+            @Override public String fromString(String s) { return null; }
+        };
     }
 
     private static StringConverter<String> exampleConverter() {

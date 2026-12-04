@@ -41,7 +41,11 @@ public final class AuditActionLabels {
             Map.entry("SETTING_CHANGED", "Changed a setting"),
             Map.entry("TRANSACTION_REVERSED", "Reversed a loan"),
             Map.entry("TRANSACTIONS_EXPORTED", "Exported transaction history"),
-            Map.entry("AUDIT_EXPORTED", "Exported the audit log"));
+            Map.entry("AUDIT_EXPORTED", "Exported the audit log"),
+            Map.entry("BACKUP_COMPLETED", "Backup completed"),
+            Map.entry("BACKUP_FAILED", "Backup failed"),
+            Map.entry("RESTORE_COMPLETED", "Restored a backup"),
+            Map.entry("RESTORE_FAILED", "Restore failed"));
 
     private AuditActionLabels() {}
 

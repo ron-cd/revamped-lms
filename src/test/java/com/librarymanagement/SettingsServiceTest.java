@@ -323,4 +323,68 @@ class SettingsServiceTest {
                 new FixedClock());
         assertEquals(42, auth.login("admin", PW.toCharArray()).timeout().toMinutes());
     }
+    // ---- notification preferences
+    Settings withNotifications(Settings s, boolean dueSoon, int days, boolean overdue, boolean loanEvents,
+                               boolean backup, boolean adminEvents) {
+        return new Settings(s.libraryName(), s.libraryInfo(), s.maxActiveLoans(), s.defaultLoanDays(), s.maxLoanDays(),
+                s.renewalsEnabled(), s.maxRenewals(), s.blockWhenOverdue(), s.damagedToMaintenance(), s.studentIdFormat(),
+                s.sessionTimeoutMinutes(), s.maxLoginAttempts(), s.lockoutMinutes(), s.dateFormat(), s.timeFormat(),
+                dueSoon, days, overdue, loanEvents, backup, adminEvents);
+    }
+
+    @Test
+    void notificationPreferencesStartWithSensibleDefaults() {
+        Settings s = current();
+        assertTrue(s.notifyDueSoon());
+        assertEquals(3, s.dueSoonDays());
+        assertTrue(s.notifyOverdue());
+        assertFalse(s.notifyLoanEvents(), "borrowing confirmations are off until switched on");
+        assertTrue(s.notifyBackup());
+        assertTrue(s.notifyAdminEvents());
+        assertEquals(SettingsService.defaults(), s);
+    }
+
+    @Test
+    void notificationPreferencesAreSavedAndAudited() throws Exception {
+        svc.save(admin, withNotifications(current(), false, 7, true, true, false, true));
+
+        Settings saved = current();
+        assertFalse(saved.notifyDueSoon());
+        assertEquals(7, saved.dueSoonDays());
+        assertTrue(saved.notifyOverdue());
+        assertTrue(saved.notifyLoanEvents());
+        assertFalse(saved.notifyBackup());
+        assertTrue(saved.notifyAdminEvents());
+
+        assertEquals("4", text("SELECT COUNT(*) FROM audit_logs WHERE action = 'SETTING_CHANGED' AND entity_id LIKE 'notify.%'"));
+        assertEquals("true", text("SELECT old_value FROM audit_logs WHERE entity_id = 'notify.due_soon_enabled'"));
+        assertEquals("false", text("SELECT new_value FROM audit_logs WHERE entity_id = 'notify.due_soon_enabled'"));
+        assertEquals("3", text("SELECT old_value FROM audit_logs WHERE entity_id = 'notify.due_soon_days'"));
+        assertEquals("7", text("SELECT new_value FROM audit_logs WHERE entity_id = 'notify.due_soon_days'"));
+        assertNull(text("SELECT 1 FROM audit_logs WHERE entity_id = 'notify.overdue_enabled'"), "unchanged: no entry");
+    }
+
+    @Test
+    void daysAheadForDueSoonMustBeBetweenOneAndFourteen() {
+        assertTrue(rejected(withNotifications(current(), true, 0, true, false, true, true)).problems().get(0)
+                .contains("between 1 and 14"));
+        assertTrue(rejected(withNotifications(current(), true, 15, true, false, true, true)).problems().get(0)
+                .contains("between 1 and 14"));
+        assertTrue(rejected(withNotifications(current(), true, -1, true, false, true, true)).problems().get(0)
+                .contains("between 1 and 14"));
+        svc.save(admin, withNotifications(current(), true, 1, true, false, true, true));
+        assertEquals(1, current().dueSoonDays());
+        svc.save(admin, withNotifications(current(), true, 14, true, false, true, true));
+        assertEquals(14, current().dueSoonDays());
+    }
+
+    @Test
+    void theShortConstructorKeepsNotificationDefaults() {
+        Settings s = current();
+        Settings shortForm = new Settings(s.libraryName(), s.libraryInfo(), s.maxActiveLoans(), s.defaultLoanDays(),
+                s.maxLoanDays(), s.renewalsEnabled(), s.maxRenewals(), s.blockWhenOverdue(), s.damagedToMaintenance(),
+                s.studentIdFormat(), s.sessionTimeoutMinutes(), s.maxLoginAttempts(), s.lockoutMinutes(), s.dateFormat(),
+                s.timeFormat());
+        assertEquals(s, shortForm);
+    }
 }

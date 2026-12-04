@@ -109,6 +109,18 @@ public class MigrationRunner {
         }
     }
 
+    /** The same migrations, applied to another database (used to bring a restored backup up to date before use). */
+    public MigrationRunner forDatabase(DatabaseManager other) {
+        return new MigrationRunner(other, location);
+    }
+
+    /** The newest migration this version of the application knows about. */
+    public int latestVersion() {
+        int version = 0;
+        while (findResource(version + 1) != null) version++;
+        return version;
+    }
+
     public int currentVersion() {
         return db.inTransactionless(c -> {
             try (Statement st = c.createStatement();

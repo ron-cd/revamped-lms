@@ -21,12 +21,25 @@ class MigrationRunnerTest {
     void createsSchemaAndSeedsRolesOnFreshDatabase() throws Exception {
         DatabaseManager db = new DatabaseManager(tmp.resolve("t.db"));
         MigrationRunner runner = new MigrationRunner(db);
-        assertEquals(1, runner.migrate());
-        assertEquals(1, runner.currentVersion());
+        assertEquals(2, runner.migrate());
+        assertEquals(2, runner.currentVersion());
         try (Connection c = db.getConnection(); Statement st = c.createStatement();
              ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM roles")) {
             rs.next();
             assertEquals(3, rs.getInt(1));
+        }
+    }
+
+    @Test
+    void notificationStateColumnExistsAfterMigrating() throws Exception {
+        DatabaseManager db = new DatabaseManager(tmp.resolve("t.db"));
+        new MigrationRunner(db).migrate();
+        try (Connection c = db.getConnection(); Statement st = c.createStatement()) {
+            st.execute("INSERT INTO notifications(type, title, message, state_key) VALUES('OVERDUE', 't', 'm', 'k')");
+            try (ResultSet rs = st.executeQuery("SELECT state_key FROM notifications")) {
+                rs.next();
+                assertEquals("k", rs.getString(1));
+            }
         }
     }
 
