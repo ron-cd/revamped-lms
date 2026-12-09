@@ -387,4 +387,46 @@ class SettingsServiceTest {
                 s.timeFormat());
         assertEquals(s, shortForm);
     }
+
+    // ---- report folder
+    Settings withReportFolder(Settings s, String folder) {
+        return new Settings(s.libraryName(), s.libraryInfo(), s.maxActiveLoans(), s.defaultLoanDays(), s.maxLoanDays(),
+                s.renewalsEnabled(), s.maxRenewals(), s.blockWhenOverdue(), s.damagedToMaintenance(), s.studentIdFormat(),
+                s.sessionTimeoutMinutes(), s.maxLoginAttempts(), s.lockoutMinutes(), s.dateFormat(), s.timeFormat(),
+                s.notifyDueSoon(), s.dueSoonDays(), s.notifyOverdue(), s.notifyLoanEvents(), s.notifyBackup(),
+                s.notifyAdminEvents(), s.autoBackup(), s.backupSchedule(), s.backupRetention(), s.backupDirectory(),
+                folder);
+    }
+
+    @Test
+    void theReportFolderIsBlankByDefaultAndCanBeSetAndCleared() throws Exception {
+        assertEquals("", current().reportDirectory());
+        Path folder = java.nio.file.Files.createDirectory(tmp.resolve("reports-out"));
+        svc.save(admin, withReportFolder(current(), folder.toString()));
+        assertEquals(folder.toString(), current().reportDirectory());
+        svc.save(admin, withReportFolder(current(), ""));
+        assertEquals("", current().reportDirectory());
+    }
+
+    @Test
+    void aReportFolderMustBeAnExistingFullPath() {
+        assertTrue(rejected(withReportFolder(current(), tmp.resolve("missing").toString())).problems().get(0)
+                .contains("report folder does not exist"));
+        assertTrue(rejected(withReportFolder(current(), "relative/folder")).problems().get(0)
+                .contains("report folder with the Browse button"));
+        assertTrue(rejected(withReportFolder(current(), "x".repeat(600))).problems().get(0)
+                .contains("report folder path can be at most"));
+    }
+
+    @Test
+    void theOlderConstructorKeepsTheReportFolderBlank() {
+        Settings s = current();
+        Settings older = new Settings(s.libraryName(), s.libraryInfo(), s.maxActiveLoans(), s.defaultLoanDays(),
+                s.maxLoanDays(), s.renewalsEnabled(), s.maxRenewals(), s.blockWhenOverdue(), s.damagedToMaintenance(),
+                s.studentIdFormat(), s.sessionTimeoutMinutes(), s.maxLoginAttempts(), s.lockoutMinutes(), s.dateFormat(),
+                s.timeFormat(), s.notifyDueSoon(), s.dueSoonDays(), s.notifyOverdue(), s.notifyLoanEvents(),
+                s.notifyBackup(), s.notifyAdminEvents(), s.autoBackup(), s.backupSchedule(), s.backupRetention(),
+                s.backupDirectory());
+        assertEquals("", older.reportDirectory());
+    }
 }

@@ -35,7 +35,7 @@ import java.util.function.Consumer;
 
 /**
  * System Settings (administrators): library details, borrowing rules, student ID format, sign-in and session rules,
- * the date and time format, notification preferences and automatic backups. Validation and saving happen in {@link SettingsService}; this screen only collects values.
+ * the date and time format, notification preferences, automatic backups and the report folder. Validation and saving happen in {@link SettingsService}; this screen only collects values.
  */
 public final class SettingsPage {
 
@@ -72,6 +72,7 @@ public final class SettingsPage {
     private final ComboBox<String> backupSchedule = new ComboBox<>();
     private final TextField backupRetention = numberField();
     private final TextField backupDirectory = new TextField();
+    private final TextField reportDirectory = new TextField();
 
     private final Label problems = new Label();
     private final Button save = new Button("Save settings", Icon.CHECK.view(16));
@@ -151,11 +152,19 @@ public final class SettingsPage {
         backupSchedule.setConverter(scheduleConverter());
         backupDirectory.setPromptText("Default folder inside the application data");
         Button browse = new Button("Browse...");
-        browse.setOnAction(e -> chooseBackupFolder(shell));
+        browse.setOnAction(e -> chooseFolder(shell, backupDirectory, "Choose the backup folder"));
         Button useDefault = new Button("Use default");
         useDefault.setOnAction(e -> backupDirectory.clear());
         HBox folderRow = new HBox(8, backupDirectory, browse, useDefault);
         HBox.setHgrow(backupDirectory, Priority.ALWAYS);
+
+        reportDirectory.setPromptText("Default folder inside the application data");
+        Button browseReports = new Button("Browse...");
+        browseReports.setOnAction(e -> chooseFolder(shell, reportDirectory, "Choose the report folder"));
+        Button useDefaultReports = new Button("Use default");
+        useDefaultReports.setOnAction(e -> reportDirectory.clear());
+        HBox reportFolderRow = new HBox(8, reportDirectory, browseReports, useDefaultReports);
+        HBox.setHgrow(reportDirectory, Priority.ALWAYS);
 
         VBox backups = section("Backups", "Where backups are saved and when they are made automatically.",
                 autoBackup,
@@ -167,7 +176,13 @@ public final class SettingsPage {
                         + "deleted by the application. A folder on another drive or a USB disk protects you if "
                         + "this computer's disk fails. Back up now and Restore are on the Backup and Restore page."));
 
-        VBox body = new VBox(16, problems, library, borrowing, students, security, display, notifications, backups);
+        VBox reportsSection = section("Reports", "Where the save dialog starts when you save a report.",
+                new VBox(6, labelled("Report folder"), reportFolderRow),
+                hint("Reports are created from the Reports and Analytics page and saved as PDF or CSV. You can still "
+                        + "choose another folder each time you save."));
+
+        VBox body = new VBox(16, problems, library, borrowing, students, security, display, notifications, backups,
+                reportsSection);
         body.setMaxWidth(860);
         ScrollPane scroll = new ScrollPane(body);
         scroll.setFitToWidth(true);
@@ -251,16 +266,16 @@ public final class SettingsPage {
         backupSchedule.setValue(s.backupSchedule());
         backupRetention.setText(String.valueOf(s.backupRetention()));
         backupDirectory.setText(s.backupDirectory());
+        reportDirectory.setText(s.reportDirectory());
     }
 
-    private void chooseBackupFolder(AppShell shell) {
+    private static void chooseFolder(AppShell shell, TextField field, String title) {
         DirectoryChooser chooser = new DirectoryChooser();
-        chooser.setTitle("Choose the backup folder");
-        File current = backupDirectory.getText() == null || backupDirectory.getText().isBlank()
-                ? null : new File(backupDirectory.getText().trim());
+        chooser.setTitle(title);
+        File current = field.getText() == null || field.getText().isBlank() ? null : new File(field.getText().trim());
         if (current != null && current.isDirectory()) chooser.setInitialDirectory(current);
         File chosen = chooser.showDialog(shell.getScene() == null ? null : shell.getScene().getWindow());
-        if (chosen != null) backupDirectory.setText(chosen.getAbsolutePath());
+        if (chosen != null) field.setText(chosen.getAbsolutePath());
     }
 
     /** Reads the controls (UI thread). An empty or unreadable number becomes -1 so the service reports the range. */
@@ -274,7 +289,8 @@ public final class SettingsPage {
                 notifyDueSoon.isSelected(), number(dueSoonDays), notifyOverdue.isSelected(),
                 notifyLoanEvents.isSelected(), notifyBackup.isSelected(), notifyAdminEvents.isSelected(),
                 autoBackup.isSelected(), backupSchedule.getValue() == null ? "" : backupSchedule.getValue(),
-                number(backupRetention), backupDirectory.getText() == null ? "" : backupDirectory.getText());
+                number(backupRetention), backupDirectory.getText() == null ? "" : backupDirectory.getText(),
+                reportDirectory.getText() == null ? "" : reportDirectory.getText());
     }
 
     private void setDisabled(boolean disabled) {

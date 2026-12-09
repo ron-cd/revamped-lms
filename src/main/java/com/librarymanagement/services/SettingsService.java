@@ -24,7 +24,7 @@ import java.util.Map;
  * rules, and how dates and times are shown. Every value is validated, saved together or not at all, and each change
  * is written to the audit log with the old and new value. The other services read these settings when they need
  * them, so a change takes effect the next time the rule is used (session length: the next sign-in).
- * Notification and backup preferences live here too. Report settings are added by their own module.
+ * Notification, backup and report-folder preferences live here too.
  */
 public class SettingsService {
 
@@ -40,6 +40,7 @@ public class SettingsService {
      * {@code dueSoonDays}: how many days ahead the "books due soon" notification looks.
      * {@code backupSchedule}: DAILY or WEEKLY. {@code backupRetention}: how many automatic backups are kept.
      * {@code backupDirectory}: blank means the application's own backup folder.
+     * {@code reportDirectory}: where saved reports go by default; blank means the application's own report folder.
      */
     public record Settings(String libraryName, String libraryInfo,
                            int maxActiveLoans, int defaultLoanDays, int maxLoanDays,
@@ -49,7 +50,24 @@ public class SettingsService {
                            String dateFormat, String timeFormat,
                            boolean notifyDueSoon, int dueSoonDays, boolean notifyOverdue, boolean notifyLoanEvents,
                            boolean notifyBackup, boolean notifyAdminEvents,
-                           boolean autoBackup, String backupSchedule, int backupRetention, String backupDirectory) {
+                           boolean autoBackup, String backupSchedule, int backupRetention, String backupDirectory,
+                           String reportDirectory) {
+
+        /** Same settings with the report folder at its default (blank: the application's own folder). */
+        public Settings(String libraryName, String libraryInfo,
+                        int maxActiveLoans, int defaultLoanDays, int maxLoanDays,
+                        boolean renewalsEnabled, int maxRenewals, boolean blockWhenOverdue,
+                        boolean damagedToMaintenance, String studentIdFormat,
+                        int sessionTimeoutMinutes, int maxLoginAttempts, int lockoutMinutes,
+                        String dateFormat, String timeFormat,
+                        boolean notifyDueSoon, int dueSoonDays, boolean notifyOverdue, boolean notifyLoanEvents,
+                        boolean notifyBackup, boolean notifyAdminEvents,
+                        boolean autoBackup, String backupSchedule, int backupRetention, String backupDirectory) {
+            this(libraryName, libraryInfo, maxActiveLoans, defaultLoanDays, maxLoanDays, renewalsEnabled, maxRenewals,
+                    blockWhenOverdue, damagedToMaintenance, studentIdFormat, sessionTimeoutMinutes, maxLoginAttempts,
+                    lockoutMinutes, dateFormat, timeFormat, notifyDueSoon, dueSoonDays, notifyOverdue, notifyLoanEvents,
+                    notifyBackup, notifyAdminEvents, autoBackup, backupSchedule, backupRetention, backupDirectory, "");
+        }
 
         /** Same settings with the backup settings at their defaults. */
         public Settings(String libraryName, String libraryInfo,
@@ -63,7 +81,7 @@ public class SettingsService {
             this(libraryName, libraryInfo, maxActiveLoans, defaultLoanDays, maxLoanDays, renewalsEnabled, maxRenewals,
                     blockWhenOverdue, damagedToMaintenance, studentIdFormat, sessionTimeoutMinutes, maxLoginAttempts,
                     lockoutMinutes, dateFormat, timeFormat, notifyDueSoon, dueSoonDays, notifyOverdue, notifyLoanEvents,
-                    notifyBackup, notifyAdminEvents, false, "DAILY", DEFAULT_BACKUP_RETENTION, "");
+                    notifyBackup, notifyAdminEvents, false, "DAILY", DEFAULT_BACKUP_RETENTION, "", "");
         }
 
         /** Same settings with the notification and backup settings at their defaults. */
@@ -96,7 +114,7 @@ public class SettingsService {
                 false, 1, true, false, StudentIdFormat.DEFAULT, 15, 5, 15,
                 DisplayFormats.DEFAULT_DATE, DisplayFormats.DEFAULT_TIME,
                 true, DEFAULT_DUE_SOON_DAYS, true, false, true, true,
-                false, "DAILY", DEFAULT_BACKUP_RETENTION, "");
+                false, "DAILY", DEFAULT_BACKUP_RETENTION, "", "");
     }
 
     public Settings load(Session session) {
@@ -149,7 +167,8 @@ public class SettingsService {
                 s.notifyDueSoon(), s.dueSoonDays(), s.notifyOverdue(), s.notifyLoanEvents(), s.notifyBackup(),
                 s.notifyAdminEvents(), s.autoBackup(),
                 s.backupSchedule() == null ? "" : s.backupSchedule().trim().toUpperCase(java.util.Locale.ROOT),
-                s.backupRetention(), s.backupDirectory() == null ? "" : s.backupDirectory().trim());
+                s.backupRetention(), s.backupDirectory() == null ? "" : s.backupDirectory().trim(),
+                s.reportDirectory() == null ? "" : s.reportDirectory().trim());
     }
 
     private static List<String> check(Settings s) {
@@ -183,26 +202,27 @@ public class SettingsService {
 
         if (!BACKUP_SCHEDULES.contains(s.backupSchedule())) p.add("Choose Daily or Weekly for the backup schedule.");
         range(p, "Number of automatic backups to keep", s.backupRetention(), 1, 365);
-        checkBackupFolder(p, s.backupDirectory());
+        checkFolder(p, "backup", s.backupDirectory());
+        checkFolder(p, "report", s.reportDirectory());
         return p;
     }
 
     /** A blank folder means the application's own folder. Otherwise it must be an existing, writable folder. */
-    private static void checkBackupFolder(List<String> problems, String folder) {
+    private static void checkFolder(List<String> problems, String what, String folder) {
         if (folder.isEmpty()) return;
         if (folder.length() > DIRECTORY_MAX) {
-            problems.add("The backup folder path can be at most " + DIRECTORY_MAX + " characters.");
+            problems.add("The " + what + " folder path can be at most " + DIRECTORY_MAX + " characters.");
             return;
         }
         try {
             Path path = Path.of(folder);
             if (!path.isAbsolute()) {
-                problems.add("Choose the backup folder with the Browse button (a full folder path is needed).");
+                problems.add("Choose the " + what + " folder with the Browse button (a full folder path is needed).");
             } else if (!Files.isDirectory(path) || !Files.isWritable(path)) {
-                problems.add("The backup folder does not exist or cannot be written to.");
+                problems.add("The " + what + " folder does not exist or cannot be written to.");
             }
         } catch (InvalidPathException e) {
-            problems.add("The backup folder is not a valid folder path.");
+            problems.add("The " + what + " folder is not a valid folder path.");
         }
     }
 
@@ -243,7 +263,8 @@ public class SettingsService {
                 bool(settings.get(c, "backup.auto_enabled", "false")),
                 schedule(settings.get(c, "backup.schedule", "DAILY")),
                 clamp(settings.getInt(c, "backup.retention_count", d.backupRetention()), 1, 365),
-                settings.get(c, "backup.directory", "").trim());
+                settings.get(c, "backup.directory", "").trim(),
+                settings.get(c, "reports.directory", "").trim());
     }
 
     private static String schedule(String raw) {
@@ -279,6 +300,7 @@ public class SettingsService {
         m.put("backup.schedule", s.backupSchedule());
         m.put("backup.retention_count", String.valueOf(s.backupRetention()));
         m.put("backup.directory", s.backupDirectory());
+        m.put("reports.directory", s.reportDirectory());
         return m;
     }
 

@@ -8,6 +8,7 @@ import com.librarymanagement.controllers.IssuePage;
 import com.librarymanagement.controllers.NotificationsPage;
 import com.librarymanagement.controllers.DashboardPage;
 import com.librarymanagement.controllers.HistoryPage;
+import com.librarymanagement.controllers.ReportsPage;
 import com.librarymanagement.controllers.ReturnPage;
 import com.librarymanagement.controllers.SettingsPage;
 import com.librarymanagement.controllers.LoginController;
@@ -23,6 +24,7 @@ import com.librarymanagement.database.repositories.BookRepository;
 import com.librarymanagement.database.repositories.DashboardRepository;
 import com.librarymanagement.database.repositories.CirculationRepository;
 import com.librarymanagement.database.repositories.NotificationRepository;
+import com.librarymanagement.database.repositories.ReportRepository;
 import com.librarymanagement.database.repositories.SettingsRepository;
 import com.librarymanagement.database.repositories.StudentRepository;
 import com.librarymanagement.database.repositories.TransactionRepository;
@@ -43,6 +45,7 @@ import com.librarymanagement.services.DashboardService;
 import com.librarymanagement.services.NotificationService;
 import com.librarymanagement.services.SetupService;
 import com.librarymanagement.services.SettingsService;
+import com.librarymanagement.services.ReportService;
 import com.librarymanagement.services.StudentService;
 import com.librarymanagement.services.TransactionService;
 import com.librarymanagement.services.UserService;
@@ -82,6 +85,7 @@ public class Main extends Application {
     private AuditService auditService;
     private NotificationService notificationService;
     private BackupService backupService;
+    private ReportService reportService;
     private Timeline notificationTimer;
     private Timeline backupTimer;
     private SessionWatcher watcher;
@@ -121,6 +125,8 @@ public class Main extends Application {
 
         this.backupService = new BackupService(db, new BackupRepository(), migrations, audit,
                 new SettingsRepository(), clock, paths.dbFile(), paths.backups());
+        this.reportService = new ReportService(db, new ReportRepository(), new SettingsRepository(), audit, clock,
+                paths.reports());
 
         this.stage = stage;
         stage.setTitle("Library Management System");
@@ -199,6 +205,7 @@ public class Main extends Application {
         shell.register(Page.STUDENTS, () -> StudentsPage.build(shell, session, studentService));
         shell.register(Page.USERS, () -> UsersPage.build(shell, session, userService));
         shell.register(Page.SETTINGS, () -> SettingsPage.build(shell, session, settingsService, shell::setLibraryName));
+        shell.register(Page.REPORTS, () -> ReportsPage.build(shell, session, reportService, studentService));
         shell.register(Page.AUDIT, () -> AuditLogPage.build(session, auditService));
         shell.register(Page.BACKUP, () -> BackupPage.build(shell, session, backupService, r -> onRestored(session, r)));
         shell.register(Page.NOTIFICATIONS, () -> NotificationsPage.build(shell, session, notificationService,
