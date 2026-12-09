@@ -1,7 +1,7 @@
 # Library Management System
 
 Offline desktop app (Java 21, JavaFX, SQLite) for a student library. Windows target.
-**Current phase: 5 (administration and reporting), steps done: 5.1 system settings, 5.2 audit log viewer, 5.3 notifications, 5.4 backup and restore.** Phase 4 (core modules) is complete. See `docs/`.
+**Current phase: 5 (administration and reporting), steps done: 5.1 system settings, 5.2 audit log viewer, 5.3 notifications, 5.4 backup and restore, 5.5 reports (PDF and CSV).** Phase 4 (core modules) is complete. See `docs/`.
 
 ## Requirements to build
 - JDK 21

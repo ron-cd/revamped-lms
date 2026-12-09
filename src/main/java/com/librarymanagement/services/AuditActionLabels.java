@@ -45,7 +45,9 @@ public final class AuditActionLabels {
             Map.entry("BACKUP_COMPLETED", "Backup completed"),
             Map.entry("BACKUP_FAILED", "Backup failed"),
             Map.entry("RESTORE_COMPLETED", "Restored a backup"),
-            Map.entry("RESTORE_FAILED", "Restore failed"));
+            Map.entry("RESTORE_FAILED", "Restore failed"),
+            Map.entry("REPORT_GENERATED", "Generated a report"),
+            Map.entry("REPORT_EXPORTED", "Exported a report"));
 
     private AuditActionLabels() {}
 

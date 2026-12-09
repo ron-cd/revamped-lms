@@ -182,7 +182,7 @@ public class AppShell extends StackPane {
         navScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         VBox.setVgrow(navScroll, Priority.ALWAYS);
 
-        Label footer = new Label("Version 0.5.4");
+        Label footer = new Label("Version 0.5.5");
         footer.getStyleClass().add("sidebar-footer");
 
         VBox sidebar = new VBox(brand, navScroll, footer);

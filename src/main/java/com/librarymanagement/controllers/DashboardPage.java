@@ -121,6 +121,9 @@ public final class DashboardPage {
             row.getChildren().add(action("Add Student", Icon.PLUS, false,
                     () -> shell.navigate(Page.STUDENTS, PageIntent.OPEN_ADD_DIALOG)));
         }
+        if (session.has(Permission.REPORT_VIEW)) {
+            row.getChildren().add(action("Generate Report", Icon.CHART, false, () -> shell.navigate(Page.REPORTS)));
+        }
         return row.getChildren().isEmpty() ? null : row;
     }
 
